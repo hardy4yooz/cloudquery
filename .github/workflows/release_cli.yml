@@ -12,6 +12,9 @@ permissions:
 jobs:
   release-cli:
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.split.outputs.version }}
+      published: ${{ steps.published.outputs.published }}
     permissions:
       contents: write
       packages: write
@@ -20,7 +23,7 @@ jobs:
     steps:
       - name: Generate GitHub App token for release
         id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         with:
           app-id: ${{ secrets.CQ_APP_ID }}
           private-key: ${{ secrets.CQ_APP_PRIVATE_KEY }}
@@ -46,7 +49,7 @@ jobs:
           fetch-depth: 2
       - name: Set up Go 1.x
         id: setup-go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: cli/go.mod
           cache: false
@@ -66,7 +69,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Install GoReleaser
-        uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
         with:
           distribution: goreleaser-pro
           version: "v2.14.3"
@@ -102,15 +105,14 @@ jobs:
           # A custom token is required for publishing to Homebrew
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 
-      - name: Push Tag Without `cli-` component and tag prefixed with `cli/`
+      - name: Mark release published
+        id: published
         if: steps.semver_parser.outputs.prerelease == ''
-        run: |
-          git tag ${{ steps.split.outputs.version }} && git push origin ${{ steps.split.outputs.version }}
-          git tag cli/${{ steps.split.outputs.version }} && git push origin cli/${{ steps.split.outputs.version }}
+        run: echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Generate GitHub App token for frontend
         id: frontend-app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         with:
           app-id: ${{ secrets.CQ_APP_ID }}
           private-key: ${{ secrets.CQ_APP_PRIVATE_KEY }}
@@ -137,7 +139,7 @@ jobs:
 
       - name: Create Pull Request
         if: steps.semver_parser.outputs.prerelease == ''
-        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
         with:
           # required so the PR triggers workflow runs
           token: ${{ steps.frontend-app-token.outputs.token }}
@@ -158,3 +160,16 @@ jobs:
           footer: "<{repo_url}|{repo}>"
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.ALERTS_INTEGRATIONS_SLACK_WEBHOOK_URL }}
+
+  push-tags:
+    permissions: {}
+    needs: release-cli
+    if: always() && needs.release-cli.outputs.published == 'true'
+    uses: ./.github/workflows/push_tags.yml
+    with:
+      tags: ${{ needs.release-cli.outputs.version }} cli/${{ needs.release-cli.outputs.version }}
+      notification_title: "Failed to push tags ${{ needs.release-cli.outputs.version }} and cli/${{ needs.release-cli.outputs.version }}"
+    secrets:
+      CQ_APP_ID: ${{ secrets.CQ_APP_ID }}
+      CQ_APP_PRIVATE_KEY: ${{ secrets.CQ_APP_PRIVATE_KEY }}
+      ALERTS_INTEGRATIONS_SLACK_WEBHOOK_URL: ${{ secrets.ALERTS_INTEGRATIONS_SLACK_WEBHOOK_URL }}

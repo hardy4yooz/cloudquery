@@ -1,5 +1,54 @@
 # Changelog
 
+## [3.0.0](https://github.com/cloudquery/cloudquery/compare/plugins-transformer-basic-v2.7.1...plugins-transformer-basic-v3.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* `uppercase`/`lowercase` on a whole JSON column no longer change object keys. Set `include_keys: true` to keep the old output.
+
+### Features
+
+* Add a keyed hash option to obfuscate_columns in basic transformer (ATH-2013) ([#23869](https://github.com/cloudquery/cloudquery/issues/23869)) ([d83fba4](https://github.com/cloudquery/cloudquery/commit/d83fba4755f125ae859c294f4555cba1826dbb72))
+
+
+### Bug Fixes
+
+* Apply hardening notes from the monorepo security audit ([#23748](https://github.com/cloudquery/cloudquery/issues/23748)) ([2d26af2](https://github.com/cloudquery/cloudquery/commit/2d26af257e85b46447b1da7fd0e58bca3128aef5))
+* **deps:** Update github.com/cloudquery/jsonschema digest to 3835a01 ([#23803](https://github.com/cloudquery/cloudquery/issues/23803)) ([f338333](https://github.com/cloudquery/cloudquery/commit/f338333cd47ca7384020827c3f91fbbdf7ff1ba8))
+* **deps:** Update github.com/cloudquery/sjson digest to 965b029 ([#23804](https://github.com/cloudquery/cloudquery/issues/23804)) ([f2c211a](https://github.com/cloudquery/cloudquery/commit/f2c211ad9aec923d405f04c04485b0e2f5825bd9))
+* **deps:** Update github.com/cloudquery/sjson digest to c6b9c45 ([#23759](https://github.com/cloudquery/cloudquery/issues/23759)) ([a38c433](https://github.com/cloudquery/cloudquery/commit/a38c433e5a94eeed61435aa92fbb009594bf0cb9))
+* **deps:** Update module github.com/apache/arrow-go/v18 to v18.9.0 ([#23789](https://github.com/cloudquery/cloudquery/issues/23789)) ([49c5dd6](https://github.com/cloudquery/cloudquery/commit/49c5dd6bb80af2cbb871025038e564387e2c5411))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.100.0 ([#23719](https://github.com/cloudquery/cloudquery/issues/23719)) ([d952904](https://github.com/cloudquery/cloudquery/commit/d95290441b4195038468a74128c5ea01d0c8ae98))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.100.1 ([#23725](https://github.com/cloudquery/cloudquery/issues/23725)) ([c90bb25](https://github.com/cloudquery/cloudquery/commit/c90bb25d6f4147365685e80c27a3699488174a6b))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.100.2 ([#23798](https://github.com/cloudquery/cloudquery/issues/23798)) ([190260b](https://github.com/cloudquery/cloudquery/commit/190260bb1916dc79a70ec1f31d349ce7027f223c))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.99.1 ([#23622](https://github.com/cloudquery/cloudquery/issues/23622)) ([2427faa](https://github.com/cloudquery/cloudquery/commit/2427faa717b7c5bc291e205de401d5f04dfc68d1))
+* **deps:** Update module github.com/tidwall/gjson to v1.20.0 ([#23695](https://github.com/cloudquery/cloudquery/issues/23695)) ([9d5478c](https://github.com/cloudquery/cloudquery/commit/9d5478cc148dac03c5cb3b31bc0d9f70ae74c056))
+* **deps:** Update module github.com/tidwall/gjson to v1.20.6 ([#23834](https://github.com/cloudquery/cloudquery/issues/23834)) ([ab00418](https://github.com/cloudquery/cloudquery/commit/ab00418972ac9f2ee0935793887979409dd3ca73))
+* **deps:** Update module github.com/tidwall/pretty to v1.2.2 ([#23677](https://github.com/cloudquery/cloudquery/issues/23677)) ([7e0b757](https://github.com/cloudquery/cloudquery/commit/7e0b75718419d420b30b1bf587b44f08e1d343bc))
+* **deps:** Update module github.com/tidwall/pretty to v1.3.1 ([#23857](https://github.com/cloudquery/cloudquery/issues/23857)) ([51249ab](https://github.com/cloudquery/cloudquery/commit/51249ab3451526fc9c29ed135841cfeb29792fbd))
+* **deps:** Update module github.com/tidwall/sjson to v1.2.11 ([#23835](https://github.com/cloudquery/cloudquery/issues/23835)) ([4701dcd](https://github.com/cloudquery/cloudquery/commit/4701dcdaf7fa5d94a7458aea599c072009ac392a))
+* Write valid JSON when removing or changing case of JSON columns in basic transformer ([#23788](https://github.com/cloudquery/cloudquery/issues/23788)) ([1a8386e](https://github.com/cloudquery/cloudquery/commit/1a8386e3579ee888a7870b547c26079daf8a29c6))
+
+## [2.7.1](https://github.com/cloudquery/cloudquery/compare/plugins-transformer-basic-v2.7.0...plugins-transformer-basic-v2.7.1) (2026-10-21)
+
+
+### Bug Fixes
+
+* **deps:** Update go module directive to v1.26.6 ([#23344](https://github.com/cloudquery/cloudquery/issues/23344)) ([bfc2d40](https://github.com/cloudquery/cloudquery/commit/bfc2d406c5a6806479ca5b2313977324bdcd7c70))
+* **deps:** Update go module directive to v1.27.1 ([#23402](https://github.com/cloudquery/cloudquery/issues/23402)) ([9e24c06](https://github.com/cloudquery/cloudquery/commit/9e24c066c451a1e3ae0576a45c9447e938909e19))
+* **deps:** Update go module directive to v1.27.3 ([#23580](https://github.com/cloudquery/cloudquery/issues/23580)) ([9d1c1b3](https://github.com/cloudquery/cloudquery/commit/9d1c1b37650263b7081296a5a5a0a77fbf8abf93))
+* **deps:** Update module github.com/apache/arrow-go/v18 to v18.8.0 ([#23409](https://github.com/cloudquery/cloudquery/issues/23409)) ([825ffd6](https://github.com/cloudquery/cloudquery/commit/825ffd66b700680e65d8119853b2b70072187ee7))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.96.2 ([#23277](https://github.com/cloudquery/cloudquery/issues/23277)) ([d15a83d](https://github.com/cloudquery/cloudquery/commit/d15a83ddc3c2e8af081afa2745f1a54a9cec62ab))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.96.3 ([#23330](https://github.com/cloudquery/cloudquery/issues/23330)) ([2502476](https://github.com/cloudquery/cloudquery/commit/2502476eb0933484ce7acb933b3b3c31b2ad4dea))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.96.4 ([#23389](https://github.com/cloudquery/cloudquery/issues/23389)) ([c7dc863](https://github.com/cloudquery/cloudquery/commit/c7dc86388bdc63e5eb663fdd36d70e8f99226d0d))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.96.6 ([#23414](https://github.com/cloudquery/cloudquery/issues/23414)) ([21c5ffe](https://github.com/cloudquery/cloudquery/commit/21c5ffe0dc57ed3bb7edd97026622b3068a151b5))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.97.0 ([#23485](https://github.com/cloudquery/cloudquery/issues/23485)) ([8684fe0](https://github.com/cloudquery/cloudquery/commit/8684fe076608257d1870ab12a0881f4998e6a7c9))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.98.0 ([#23486](https://github.com/cloudquery/cloudquery/issues/23486)) ([0787ffa](https://github.com/cloudquery/cloudquery/commit/0787ffa4957b19d8291212dc97ac4f1e8de8251b))
+* **deps:** Update module github.com/cloudquery/plugin-sdk/v4 to v4.99.0 ([#23567](https://github.com/cloudquery/cloudquery/issues/23567)) ([e42450d](https://github.com/cloudquery/cloudquery/commit/e42450d1d35ee7d5c15af590ee7189088a2bb0e7))
+* **deps:** Update module github.com/stretchr/testify to v1.12.1 ([#23322](https://github.com/cloudquery/cloudquery/issues/23322)) ([58653f2](https://github.com/cloudquery/cloudquery/commit/58653f29c681bb584bcd2cfda92691fcba3d9005))
+* **deps:** Update module google.golang.org/grpc to v1.83.2 [SECURITY] ([#23385](https://github.com/cloudquery/cloudquery/issues/23385)) ([a85b83e](https://github.com/cloudquery/cloudquery/commit/a85b83e09946fda11e3a3516933c00a2c7085f3e))
+
 ## [2.7.0](https://github.com/cloudquery/cloudquery/compare/plugins-transformer-basic-v2.6.23...plugins-transformer-basic-v2.7.0) (2026-08-04)
 
 

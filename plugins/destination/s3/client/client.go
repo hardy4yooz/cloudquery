@@ -60,7 +60,7 @@ func New(ctx context.Context, logger zerolog.Logger, s []byte, opts plugin.NewCl
 		return c, nil
 	}
 
-	if err := json.Unmarshal(s, &c.spec); err != nil {
+	if err := json.Unmarshal(s, c.spec); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal s3 spec: %w", err)
 	}
 	if err := c.spec.Validate(); err != nil {
@@ -160,9 +160,14 @@ func New(ctx context.Context, logger zerolog.Logger, s []byte, opts plugin.NewCl
 		// we want to run this test because we want it to fail early if the bucket is not accessible
 		timeNow := time.Now().UTC()
 
+		testKey, err := c.spec.ReplacePathVariables("TEST_TABLE", "TEST_UUID", timeNow, c.syncID)
+		if err != nil {
+			return nil, err
+		}
+
 		params := &transfermanager.UploadObjectInput{
 			Bucket: aws.String(c.spec.Bucket),
-			Key:    aws.String(c.spec.ReplacePathVariables("TEST_TABLE", "TEST_UUID", timeNow, c.syncID)),
+			Key:    aws.String(testKey),
 			Body:   bytes.NewReader([]byte("")),
 		}
 
@@ -193,6 +198,12 @@ func New(ctx context.Context, logger zerolog.Logger, s []byte, opts plugin.NewCl
 func isEmptySpec(s []byte) bool {
 	trimmed := bytes.TrimSpace(s)
 	return len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null"))
+}
+
+// SupportsFlush reports whether flushes can end objects early. Without {{UUID}} in the path, every object of a table
+// gets the same key, so a flush would make the next object overwrite the uploaded one.
+func (c *Client) SupportsFlush() bool {
+	return c.spec.PathContainsUUID()
 }
 
 func (c *Client) Close(ctx context.Context) error {

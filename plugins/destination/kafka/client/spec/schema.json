@@ -235,7 +235,11 @@
         },
         "enforce_tls_verification": {
           "type": "boolean",
-          "description": "Enforce TLS Verification when configuring a username to connect to Kafka."
+          "description": "Deprecated: this option has no effect. The plugin always verifies the TLS certificate of the Kafka broker, unless `insecure_skip_tls_verify` is `true`."
+        },
+        "insecure_skip_tls_verify": {
+          "type": "boolean",
+          "description": "If `true`, the plugin will not verify the TLS certificate of the Kafka broker. This is insecure and should only be used for testing."
         },
         "tls_details": {
           "$ref": "#/$defs/TlsDetails",
@@ -261,21 +265,33 @@
     },
     "TlsDetails": {
       "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "If `true`, the plugin connects to the Kafka broker over TLS. The certificate and key files are optional.\nIf `ca_file_path` is not set, the plugin uses the system certificate authorities to verify the Kafka broker.\n\nTLS is also turned on when `cert_file_path`, `key_file_path` and `ca_file_path` are all set."
+        },
         "cert_file_path": {
           "type": "string",
-          "description": "Path to the certificate file for client authentication"
+          "description": "Path to the certificate file for client authentication. Set it together with `key_file_path`."
         },
         "key_file_path": {
           "type": "string",
-          "description": "Path to the key file for client authentication"
+          "description": "Path to the key file for client authentication. Set it together with `cert_file_path`."
         },
         "ca_file_path": {
           "type": "string",
-          "description": "Path to the certificate authority file for TLS client authentication"
+          "description": "Path to the certificate authority file used to verify the TLS certificate of the Kafka broker"
         }
       },
       "additionalProperties": false,
-      "type": "object"
+      "type": "object",
+      "dependentRequired": {
+        "cert_file_path": [
+          "key_file_path"
+        ],
+        "key_file_path": [
+          "cert_file_path"
+        ]
+      }
     },
     "topicDetails": {
       "properties": {

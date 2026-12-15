@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -20,6 +22,15 @@ import (
 const (
 	syncShort = "Sync resources from configured source plugins to destinations"
 	syncLong  = `Sync resources from configured source plugins to destinations
+
+### Incremental State
+
+For a source with ` + "`backend_options`" + `, the CLI saves the incremental state only after every destination commits the records synced before it. This needs a source integration that sends state checkpoints, and destination integrations that support flushing: their changelogs say when they do. Otherwise the source saves its state itself, as before. The sync log says whether the CLI requested state checkpoints, or why not.
+
+If a destination or the state backend fails to commit records, the CLI saves no more state for that source, finishes the sync and exits with an error, which the sync summary also gives as ` + "`state_error`" + `. Then:
+
+- The next sync syncs again every record after the last saved state, so destinations in append mode get those records again.
+- Delete-stale is skipped for the tables that failed and their related tables, or for every table if the destination does not say which tables failed.
 
 ### Flag Details
 
@@ -57,6 +68,7 @@ The summary contains the following fields:
 | ` + "`resources_per_table`" + `    | object   | Resource count per table                                          |
 | ` + "`errors_per_table`" + `       | object   | Error count per table                                             |
 | ` + "`durations_per_table_ms`" + ` | object   | Duration per table in milliseconds                                |
+| ` + "`state_error`" + `            | string   | Why the sync stopped saving state (if it failed to commit)        |
 
 #### --invocation-id
 
@@ -139,6 +151,27 @@ func findMaxCommonVersion(pluginSupported []int, cliSupported []int) int {
 	return maxCommon
 }
 
+func errUnsupportedSourceProtocol(name string, version int) error {
+	return fmt.Errorf("please upgrade source %v or use an older CLI version, <= v6.49.2: it uses plugin protocol v%d and this CLI requires protocol v3 (plugin-sdk v4 or later)", name, version)
+}
+
+func sourceProtocolVersions(ctx context.Context, sources []*specs.Source, clients managedplugin.Clients) (map[string]int, error) {
+	maxVersions := make(map[string]int, len(sources))
+	var unsupported error
+	for _, source := range sources {
+		versions, err := clients.ClientByName(source.Name).Versions(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get source versions: %w", err)
+		}
+		maxVersion := findMaxCommonVersion(versions, []int{0, 1, 2, 3})
+		if maxVersion == 1 || maxVersion == 2 {
+			unsupported = errors.Join(unsupported, errUnsupportedSourceProtocol(source.Name, maxVersion))
+		}
+		maxVersions[source.Name] = maxVersion
+	}
+	return maxVersions, unsupported
+}
+
 func parseShard(cmd *cobra.Command) (*shard, error) {
 	shardFlag, err := cmd.Flags().GetString("shard")
 	if err != nil {
@@ -174,7 +207,7 @@ func parseShard(cmd *cobra.Command) (*shard, error) {
 	return &shard{num: int32(num), total: int32(total)}, nil
 }
 
-func sync(cmd *cobra.Command, args []string) error {
+func sync(cmd *cobra.Command, args []string) (syncErr error) {
 	cqDir, err := cmd.Flags().GetString("cq-dir")
 	if err != nil {
 		return err
@@ -343,6 +376,10 @@ func sync(cmd *cobra.Command, args []string) error {
 		}
 		sourcePluginClients = append(sourcePluginClients, sourcePluginClient)
 	}
+	sourceVersions, err := sourceProtocolVersions(ctx, sources, sourcePluginClients)
+	if err != nil {
+		return err
+	}
 
 	destinationPluginClients := make(managedplugin.Clients, 0)
 	defer func() {
@@ -425,13 +462,14 @@ func sync(cmd *cobra.Command, args []string) error {
 		transformerPluginClients = append(transformerPluginClients, transPluginClient)
 	}
 
+	// syncs that finished without saving their state, which do not stop the other sources
+	var stateNotSaved error
+	defer func() {
+		syncErr = errors.Join(syncErr, stateNotSaved)
+	}()
 	for _, source := range sources {
 		cl := sourcePluginClients.ClientByName(source.Name)
-		versions, err := cl.Versions(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to get source versions: %w", err)
-		}
-		maxVersion := findMaxCommonVersion(versions, []int{0, 1, 2, 3})
+		maxVersion := sourceVersions[source.Name]
 
 		var destinationClientsForSource []*managedplugin.Client
 		var destinationForSourceSpec []specs.Destination
@@ -535,28 +573,13 @@ func sync(cmd *cobra.Command, args []string) error {
 				tableDurations:            tableDurations.GetAll,
 			}
 			if err := syncConnectionV3(ctx, syncOptions); err != nil {
-				return fmt.Errorf("failed to sync v3 source %s: %w", cl.Name(), err)
+				// only a sync that finished goes on with the next source: a joined state-not-saved error explains a failure
+				if _, finished := err.(*stateNotSavedError); !finished { //nolint:errorlint
+					return fmt.Errorf("failed to sync v3 source %s: %w", cl.Name(), err)
+				}
+				stateNotSaved = errors.Join(stateNotSaved, fmt.Errorf("source %s: %w", cl.Name(), err))
 			}
 
-		case 2:
-			destinationsVersions := make([][]int, 0, len(destinationClientsForSource))
-			for _, destination := range destinationClientsForSource {
-				versions, err := destination.Versions(ctx)
-				if err != nil {
-					return fmt.Errorf("failed to get destination versions: %w", err)
-				}
-				if !slices.Contains(versions, 1) {
-					return fmt.Errorf("destination plugin %[1]s does not support CloudQuery SDK version 1. Please upgrade to a newer version of the %[1]s destination plugin", destination.Name())
-				}
-				destinationsVersions = append(destinationsVersions, versions)
-			}
-			if err := syncConnectionV2(ctx, cl, destinationClientsForSource, *source, destinationForSourceSpec, invocationUUID.String(), noMigrate, destinationsVersions); err != nil {
-				return fmt.Errorf("failed to sync v2 source %s: %w", cl.Name(), err)
-			}
-		case 1:
-			if err := syncConnectionV1(ctx, cl, destinationClientsForSource, *source, destinationForSourceSpec, invocationUUID.String(), noMigrate); err != nil {
-				return fmt.Errorf("failed to sync v1 source %s: %w", cl.Name(), err)
-			}
 		case 0:
 			return fmt.Errorf("please upgrade source %v or use an older CLI version, between v3.0.1 and v3.5.3", source.Name)
 		case -1:

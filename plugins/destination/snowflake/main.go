@@ -27,12 +27,13 @@ func main() {
 			{OS: plugin.GoOSDarwin, Arch: plugin.GoArchArm64},
 		}),
 		plugin.WithKind(internalPlugin.Kind),
+		// Write passes the messages to an SDK writer, which commits every batch before acknowledging a flush.
+		plugin.WithFlushSupport(),
 		plugin.WithTeam(internalPlugin.Team),
 		plugin.WithJSONSchema(client.JSONSchema),
 		plugin.WithConnectionTester(client.NewConnectionTester(client.New)),
 	)
-	if err := serve.Plugin(p, serve.WithPluginSentryDSN(sentryDSN),
-		serve.WithDestinationV0V1Server()).Serve(context.Background()); err != nil {
+	if err := serve.Plugin(p, serve.WithPluginSentryDSN(sentryDSN)).Serve(context.Background()); err != nil {
 		log.Fatalf("failed to serve plugin: %v", err)
 	}
 }

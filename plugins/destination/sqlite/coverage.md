@@ -1,7 +1,7 @@
 | File | Function | Coverage |
 | --- | --- | --- |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:22: | AssessTables | 100.0% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:30: | assessTable | 96.4% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:30: | assessTable | 95.5% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:67: | storedTable | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:75: | hasColumnChange | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:81: | tableFinding | 100.0% |
@@ -9,12 +9,13 @@
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:111: | sameTypeColumnFinding | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:127: | sqliteColumnType | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/assess.go:135: | autoMigrationBehavior | 75.0% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/client.go:27: | New | 82.4% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/client.go:27: | New | 80.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/client.go:53: | Close | 83.3% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:12: | DeleteRecord | 81.8% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:28: | generateDelete | 80.8% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:61: | extractPredicateValues | 93.3% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:83: | unpackArray | 100.0% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:13: | DeleteRecord | 80.0% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:37: | groupingOperator | 100.0% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:45: | generateDelete | 91.7% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:82: | extractPredicateValues | 93.3% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/delete.go:104: | unpackArray | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/deletestale.go:11: | DeleteStale | 92.3% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:30: | identifier | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:34: | sqliteTables | 91.7% |
@@ -28,7 +29,7 @@
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:136: | MigrateTables | 80.6% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:187: | recreateTable | 75.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:195: | addColumn | 75.0% |
-| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:203: | createTableIfNotExist | 93.2% |
+| github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:203: | createTableIfNotExist | 90.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/migrate.go:247: | getTableInfo | 81.2% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/read.go:19: | createResultsArray | 100.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/client/read.go:43: | reverseTransform | 98.3% |
@@ -52,4 +53,4 @@
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/typeconv/special.go:18: | float16Value | 0.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/typeconv/special.go:28: | byteArrValue | 0.0% |
 | github.com/cloudquery/cloudquery/plugins/destination/sqlite/v2/typeconv/values.go:8: | FromArray | 11.1% |
-| total: | (statements) | 84.2% |
+| total: | (statements) | 84.1% |

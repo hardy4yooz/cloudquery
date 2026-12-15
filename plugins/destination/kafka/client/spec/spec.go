@@ -14,11 +14,16 @@ type topicDetails struct {
 }
 
 type TlsDetails struct {
-	// Path to the certificate file for client authentication
+	// If `true`, the plugin connects to the Kafka broker over TLS. The certificate and key files are optional.
+	// If `ca_file_path` is not set, the plugin uses the system certificate authorities to verify the Kafka broker.
+	//
+	// TLS is also turned on when `cert_file_path`, `key_file_path` and `ca_file_path` are all set.
+	Enabled bool `json:"enabled,omitempty"`
+	// Path to the certificate file for client authentication. Set it together with `key_file_path`.
 	CertFile *string `json:"cert_file_path,omitempty"`
-	// Path to the key file for client authentication
+	// Path to the key file for client authentication. Set it together with `cert_file_path`.
 	KeyFile *string `json:"key_file_path,omitempty"`
-	// Path to the certificate authority file for TLS client authentication
+	// Path to the certificate authority file used to verify the TLS certificate of the Kafka broker
 	CaFile *string `json:"ca_file_path,omitempty"`
 }
 
@@ -41,8 +46,11 @@ type Spec struct {
 	// If connecting via SASL/PLAIN, the password to use.
 	SASLPassword string `json:"sasl_password,omitempty"`
 
-	// Enforce TLS Verification when configuring a username to connect to Kafka.
+	// Deprecated: this option has no effect. The plugin always verifies the TLS certificate of the Kafka broker, unless `insecure_skip_tls_verify` is `true`.
 	EnforceTLSVerification bool `json:"enforce_tls_verification,omitempty"`
+
+	// If `true`, the plugin will not verify the TLS certificate of the Kafka broker. This is insecure and should only be used for testing.
+	InsecureSkipTLSVerify bool `json:"insecure_skip_tls_verify,omitempty"`
 
 	// TLS details for client authentication.
 	TlsDetails *TlsDetails `json:"tls_details,omitempty"`
@@ -72,12 +80,32 @@ func (tlsDetails *TlsDetails) IsEnabled() bool {
 	if tlsDetails == nil {
 		return false
 	}
-	return tlsDetails.CertFile != nil && tlsDetails.KeyFile != nil && tlsDetails.CaFile != nil
+	return tlsDetails.Enabled || (tlsDetails.CertFile != nil && tlsDetails.KeyFile != nil && tlsDetails.CaFile != nil)
+}
+
+func (tlsDetails *TlsDetails) HasFiles() bool {
+	if tlsDetails == nil {
+		return false
+	}
+	return tlsDetails.CertFile != nil || tlsDetails.KeyFile != nil || tlsDetails.CaFile != nil
+}
+
+func (tlsDetails *TlsDetails) validate() error {
+	if tlsDetails == nil {
+		return nil
+	}
+	if (tlsDetails.CertFile == nil) != (tlsDetails.KeyFile == nil) {
+		return errors.New("tls_details: cert_file_path and key_file_path must be set together")
+	}
+	return nil
 }
 
 func (s *Spec) Validate() error {
 	if len(s.Brokers) == 0 {
 		return errors.New("at least one broker is required")
+	}
+	if err := s.TlsDetails.validate(); err != nil {
+		return err
 	}
 
 	// required for s.FileSpec.Validate call

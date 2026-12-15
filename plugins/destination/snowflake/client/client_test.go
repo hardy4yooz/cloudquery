@@ -30,24 +30,23 @@ import (
 func snowflakeTestDSN(t *testing.T) string {
 	t.Helper()
 	if os.Getenv("CQ_SNOWFLAKE_TEST") == "" {
-		t.Skip("Snowflake tests are disabled by default; set CQ_SNOWFLAKE_TEST=1 (and the SNOW_* secrets) to enable them")
+		t.Skip("Snowflake tests are disabled by default; set CQ_SNOWFLAKE_TEST=1 (and the SNOW_* variables) to enable them")
 	}
 
-	account := requireSnowflakeEnv(t, "SNOW_ACCOUNT")
-	user := requireSnowflakeEnv(t, "SNOW_USER")
-	privateKeyPEM := requireSnowflakeEnv(t, "SNOW_PRIVATE_KEY")
-	database := requireSnowflakeEnv(t, "SNOW_DATABASE")
-	schemaName := requireSnowflakeEnv(t, "SNOW_SCHEMA")
-	warehouse := requireSnowflakeEnv(t, "SNOW_WAREHOUSE")
-
 	cfg := &gosnowflake.Config{
-		Account:       account,
-		User:          user,
-		Database:      database,
-		Schema:        schemaName,
-		Warehouse:     warehouse,
-		Authenticator: gosnowflake.AuthTypeJwt,
-		PrivateKey:    parseSnowflakePrivateKey(t, privateKeyPEM),
+		Account:   requireSnowflakeEnv(t, "SNOW_ACCOUNT"),
+		Database:  requireSnowflakeEnv(t, "SNOW_DATABASE"),
+		Schema:    requireSnowflakeEnv(t, "SNOW_SCHEMA"),
+		Warehouse: requireSnowflakeEnv(t, "SNOW_WAREHOUSE"),
+	}
+	if tokenFile := os.Getenv("SNOW_OIDC_TOKEN_FILE"); tokenFile != "" {
+		cfg.Authenticator = gosnowflake.AuthTypeWorkloadIdentityFederation
+		cfg.WorkloadIdentityProvider = "OIDC"
+		cfg.TokenFilePath = tokenFile
+	} else {
+		cfg.Authenticator = gosnowflake.AuthTypeJwt
+		cfg.User = requireSnowflakeEnv(t, "SNOW_USER")
+		cfg.PrivateKey = parseSnowflakePrivateKey(t, requireSnowflakeEnv(t, "SNOW_PRIVATE_KEY"))
 	}
 	// Some accounts encode the region in the account identifier, where also setting Region conflicts.
 	if region := os.Getenv("SNOW_REGION"); region != "" {
@@ -90,9 +89,10 @@ func parseSnowflakePrivateKey(t *testing.T, pemStr string) *rsa.PrivateKey {
 }
 
 func TestPlugin(t *testing.T) {
+	t.Parallel()
 	dsn := snowflakeTestDSN(t)
 	ctx := context.Background()
-	p := plugin.NewPlugin("snowflake", "development", New)
+	p := plugin.NewPlugin("snowflake", "development", New, plugin.WithFlushSupport())
 	spec := &Spec{
 		ConnectionString: dsn,
 	}
@@ -107,9 +107,6 @@ func TestPlugin(t *testing.T) {
 		p,
 		plugin.WriterTestSuiteTests{
 			SkipDeleteRecord: true,
-			SkipSpecificWriteTests: plugin.WriteTests{
-				DuplicatePK: true,
-			},
 			SafeMigrations: plugin.SafeMigrations{
 				AddColumn:              true,
 				AddColumnNotNull:       false,
@@ -131,6 +128,7 @@ func TestPlugin(t *testing.T) {
 // TestConcurrentSyncsSameSchema reproduces the concurrent-write data loss: with `create or replace stage`,
 // one sync's setup empties the shared stage and drops files another sync has PUT but not yet COPY'd.
 func TestConcurrentSyncsSameSchema(t *testing.T) {
+	t.Parallel()
 	dsn := snowflakeTestDSN(t)
 
 	const (
@@ -220,6 +218,7 @@ func TestConcurrentSyncsSameSchema(t *testing.T) {
 // TestMigrateMultipleTablesAddColumn covers a batch of tables all needing the same schema change:
 // when getTableInfo saw only the first of them, the rest were treated as new and never altered.
 func TestMigrateMultipleTablesAddColumn(t *testing.T) {
+	t.Parallel()
 	dsn := snowflakeTestDSN(t)
 	ctx := context.Background()
 
@@ -269,4 +268,58 @@ func TestMigrateMultipleTablesAddColumn(t *testing.T) {
 		require.NotNil(t, table, "table %s missing from information_schema", name)
 		require.NotNil(t, table.Column(strings.ToUpper(addedColumn)), "table %s was never migrated to add %s", name, addedColumn)
 	}
+}
+
+// TestMergeDuplicatePKInBatch covers APO-1978: a batch that repeats a primary key already in the table
+// failed the whole MERGE with error 100090. The last row for the key must win.
+func TestMergeDuplicatePKInBatch(t *testing.T) {
+	t.Parallel()
+	dsn := snowflakeTestDSN(t)
+	ctx := context.Background()
+
+	specBytes, err := json.Marshal(&Spec{ConnectionString: dsn})
+	require.NoError(t, err)
+	pc, err := New(ctx, zerolog.New(zerolog.NewTestWriter(t)).Level(zerolog.WarnLevel), specBytes, plugin.NewClientOptions{})
+	require.NoError(t, err)
+	c := pc.(*Client)
+	t.Cleanup(func() { require.NoError(t, c.Close(ctx)) })
+
+	table := &schema.Table{
+		Name: "cq_test_merge_duplicate_pk_" + strings.ReplaceAll(uuid.NewString(), "-", ""),
+		Columns: []schema.Column{
+			{Name: "account_id", Type: arrow.BinaryTypes.String, PrimaryKey: true},
+			{Name: "arn", Type: arrow.BinaryTypes.String, PrimaryKey: true},
+			{Name: "name", Type: arrow.BinaryTypes.String},
+		},
+	}
+	t.Cleanup(func() { require.NoError(t, c.dropTable(context.Background(), table.Name)) })
+	require.NoError(t, c.MigrateTables(ctx, message.WriteMigrateTables{{Table: table}}))
+
+	writeBatch := func(names ...string) error {
+		bldr := array.NewRecordBuilder(memory.DefaultAllocator, table.ToArrowSchema())
+		defer bldr.Release()
+		for _, name := range names {
+			bldr.Field(0).(*array.StringBuilder).Append("acct-a")
+			bldr.Field(1).(*array.StringBuilder).Append("share-a")
+			bldr.Field(2).(*array.StringBuilder).Append(name)
+		}
+		return c.WriteTableBatch(ctx, table.Name, message.WriteInserts{{Record: bldr.NewRecordBatch()}})
+	}
+	require.NoError(t, writeBatch("seed"))
+	require.NoError(t, writeBatch("A", "B"))
+
+	ch := make(chan arrow.RecordBatch)
+	var readErr error
+	go func() {
+		defer close(ch)
+		readErr = c.Read(ctx, table, ch)
+	}()
+	var names []string
+	for record := range ch {
+		for i := range int(record.NumRows()) {
+			names = append(names, record.Column(2).ValueStr(i))
+		}
+	}
+	require.NoError(t, readErr)
+	require.Equal(t, []string{"B"}, names)
 }
